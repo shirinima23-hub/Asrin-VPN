@@ -7,14 +7,14 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.core.app.NotificationCompat
+import libv2ray.CoreCallbackHandler
+import libv2ray.CoreController
 import libv2ray.Libv2ray
-import libv2ray.V2RayPoint
-import libv2ray.V2RayVPNServiceSupportsSet
 
 class AsrinVpnService : VpnService() {
 
     private var vpnInterface: ParcelFileDescriptor? = null
-    private var v2rayPoint: V2RayPoint? = null
+    private var coreController: CoreController? = null
 
     companion object {
         const val ACTION_CONNECT = "com.asrin.vpn.CONNECT"
@@ -37,7 +37,11 @@ class AsrinVpnService : VpnService() {
     private fun startForegroundNotification() {
         val channelId = "asrin_vpn_channel"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(channelId, "Asrin VPN Service", NotificationManager.IMPORTANCE_LOW)
+            val channel = NotificationChannel(
+                channelId,
+                "Asrin VPN Service",
+                NotificationManager.IMPORTANCE_LOW
+            )
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
         val notification = NotificationCompat.Builder(this, channelId)
@@ -60,20 +64,17 @@ class AsrinVpnService : VpnService() {
                 .addDnsServer("8.8.8.8")
                 .addDisallowedApplication(packageName)
 
-            vpnInterface = builder.establish()
+            val pfd = builder.establish() ?: return
+            vpnInterface = pfd
 
-            Libv2ray.initV2Env(filesDir.absolutePath, "")
-            v2rayPoint = Libv2ray.newV2RayPoint(object : V2RayVPNServiceSupportsSet {
-                override fun onEmitStatus(p0: Long, p1: String?): Long = 0
-                override fun prepare(): Long = 0
-                override fun protect(fd: Long): Boolean = this@AsrinVpnService.protect(fd.toInt())
-                override fun setup(p0: String?): Long = 0
+            Libv2ray.initCoreEnv(filesDir.absolutePath, "")
+            coreController = Libv2ray.newCoreController(object : CoreCallbackHandler {
+                override fun startup(): Long = 0
                 override fun shutdown(): Long = 0
-            }, false)
+                override fun onEmitStatus(status: Long, msg: String?): Long = 0
+            })
 
-            v2rayPoint?.configureFileContent = configJson
-            v2rayPoint?.domainName = "127.0.0.1:10808"
-            v2rayPoint?.runLoop(false)
+            coreController?.startLoop(configJson, pfd.fd)
             isRunning = true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -84,8 +85,8 @@ class AsrinVpnService : VpnService() {
     private fun stopVpn() {
         isRunning = false
         try {
-            v2rayPoint?.stopLoop()
-            v2rayPoint = null
+            coreController?.stopLoop()
+            coreController = null
             vpnInterface?.close()
             vpnInterface = null
         } catch (_: Exception) { }
