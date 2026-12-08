@@ -25,7 +25,8 @@ jobs:
       - name: Download Xray Android Core (libv2ray.aar)
         run: |
           mkdir -p app/libs
-          curl -L -o app/libs/libv2ray.aar "https://github.com/2dust/AndroidLibXrayLite/releases/download/v1.8.24/libv2ray.aar"
+          curl -fSL -o app/libs/libv2ray.aar "https://github.com/2dust/AndroidLibXrayLite/releases/latest/download/libv2ray.aar"
+          ls -lh app/libs/libv2ray.aar
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
