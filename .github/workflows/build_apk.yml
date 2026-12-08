@@ -1,0 +1,42 @@
+name: Build Asrin VPN APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Download Xray Android Core (libv2ray.aar)
+        run: |
+          mkdir -p app/libs
+          curl -L -o app/libs/libv2ray.aar "https://github.com/2dust/AndroidLibXrayLite/releases/download/v1.8.24/libv2ray.aar"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug
+
+      - name: Rename and Upload Asrin VPN APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Asrin-VPN-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
